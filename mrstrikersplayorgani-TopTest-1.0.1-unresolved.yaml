@@ -1,0 +1,324 @@
+openapi: 3.0.3
+info:
+  title: TopTest API — Лента размещения постов
+  description: Спецификация REST API для веб-приложения TopTest (регистрация, авторизация, работа с постами).
+  version: 1.0.1
+
+servers:
+  - url: http://localhost:8000
+    description: Локальный сервер разработки (localhost)
+
+components:
+  securitySchemes:
+    AuthTokenHeader:
+      type: apiKey
+      in: header
+      name: X-Auth-Token
+      description: Токен авторизации, полученный при входе (/api/login)
+
+  schemas:
+    RegistrationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: goshgosh
+        status:
+          type: string
+          example: ACTIVE
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 20
+          example: goshgosh
+        password:
+          type: string
+          minLength: 8
+          maxLength: 12
+          example: Pass123!
+
+    LoginResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: goshgosh
+        token:
+          type: string
+          example: a1b2c3d4e5f6g7h8i9j0
+        roles:
+          type: array
+          items:
+            type: string
+          example: ["R_USER"]
+
+    PostImage:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: integer
+          example: 10
+        cdnUrl:
+          type: string
+          example: http://localhost:8000/uploads/foxes.jpg
+
+    PostItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          maxLength: 40
+          example: Лисы 2
+        description:
+          type: string
+          maxLength: 100
+          example: Краткое описание поста про лис
+        content:
+          type: string
+          maxLength: 1000
+          example: Полный текст публикации о жизни диких лис.
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-16T14:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-16T14:30:00Z"
+        mainImage:
+          $ref: '#/components/schemas/PostImage'
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 1
+        message:
+          type: string
+          example: Предоставленное имя пользователя "goshgosh" не является уникальным
+
+paths:
+  /api/registration:
+    post:
+      tags:
+        - Модуль 1: Регистрация и авторизация
+      summary: Регистрация нового пользователя
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - firstName
+                - lastName
+                - username
+                - phone
+                - birthDay
+                - password
+              properties:
+                firstName:
+                  type: string
+                  minLength: 3
+                  maxLength: 20
+                  description: Имя (3-20 символов)
+                lastName:
+                  type: string
+                  minLength: 3
+                  maxLength: 20
+                  description: Фамилия (3-20 символов)
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 20
+                  description: Уникальный логин (3-20 символов)
+                phone:
+                  type: string
+                  example: "+79991234567"
+                  description: Телефон (12 символов, начинается с +)
+                birthDay:
+                  type: string
+                  format: date
+                  example: "2000-05-15"
+                  description: Дата рождения (возраст 18-100 лет)
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 12
+                  description: Пароль (8-12 символов, латиница, цифра, спецсимвол, разный регистр)
+                avatar:
+                  type: string
+                  format: binary
+                  description: Необязательный аватар (jpg, jpeg, png)
+      responses:
+        '200':
+          description: Пользователь успешно зарегистрирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          description: Ошибка валидации ФЛК или неуникальные данные (коды 1, 2, 3)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/login:
+    post:
+      tags:
+        - Модуль 1: Регистрация и авторизация
+      summary: Авторизация пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успешный вход и выдача токена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Не заполнены обязательные поля или неверный формат
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Неверный логин или пароль
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Проверьте логин и пароль
+
+  /api/createPost:
+    post:
+      tags:
+        - Модуль 2: Блог и работа с постами
+      summary: Создание нового поста
+      security:
+        - AuthTokenHeader: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - title
+                - description
+                - content
+              properties:
+                title:
+                  type: string
+                  maxLength: 40
+                  description: Заголовок поста (до 40 символов)
+                description:
+                  type: string
+                  maxLength: 100
+                  description: Краткое описание (до 100 символов)
+                content:
+                  type: string
+                  maxLength: 1000
+                  description: Основной текст (до 1000 символов)
+                image:
+                  type: string
+                  format: binary
+                  description: Необязательное фото (jpg, jpeg, png до 2 МБ)
+      responses:
+        '200':
+          description: Пост успешно создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: '#/components/schemas/PostItem'
+        '400':
+          description: Ошибка валидации полей или файла (> 2 МБ)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Отсутствует или невалиден заголовок X-Auth-Token
+
+  /api/posts:
+    get:
+      tags:
+        - Модуль 2: Блог и работа с постами
+      summary: Получение ленты всех постов (свежие первыми)
+      security:
+        - AuthTokenHeader: []
+      responses:
+        '200':
+          description: Список постов, отсортированный по дате создания (DESC)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PostItem'
+        '403':
+          description: Отсутствует или невалиден заголовок X-Auth-Token
+
+  /api/posts/{post_id}:
+    get:
+      tags:
+        - Модуль 2: Блог и работа с постами
+      summary: Получение детальной информации о посте по ID
+      security:
+        - AuthTokenHeader: []
+      parameters:
+        - name: post_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор поста
+      responses:
+        '200':
+          description: Данные запрашиваемого поста
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostItem'
+        '403':
+          description: Отсутствует или невалиден заголовок X-Auth-Token
+        '404':
+          description: Пост не найден
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Такого поста не существует
