@@ -10,8 +10,8 @@
 ## Структура репозитория
 * `docs/` — ER-диаграмма БД, Sequence-диаграммы (PlantUML) и SQL-скрипт `init.sql`.
 * `backend/` — серверная часть (REST API, работа с PostgreSQL, валидация ФЛК).
-* `frontend/` — клиентская часть (экраны `/login`, `/registration`, лента Блога, создание и просмотр постов).
-* `tests/` — модульные тесты (`unittest`), отчет покрытия (`coverage`) и сквозные E2E-тесты (`Playwright`).
+* `frontend/` — клиентская часть (экраны `/login` `/registration`, лента Блога, создание и просмотр постов).
+* `tests/` — модульные тесты `unittest`, отчет покрытия `coverage` и сквозные E2E-тесты `Playwright`.
 
 
 
