@@ -9,3 +9,6 @@ htmlcov/
 bin/ 
 obj/ 
 wwwroot/uploads/
+TestResults/ 
+coveragereport/ 
+.config/
