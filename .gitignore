@@ -6,3 +6,6 @@ uploads/
 .idea/ 
 .coverage 
 htmlcov/
+bin/ 
+obj/ 
+wwwroot/uploads/
