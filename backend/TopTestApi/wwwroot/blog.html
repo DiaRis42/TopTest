@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TopTest — Блог</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a href="blog.html" class="logo-two-line">Top<br>Test</a>
+    <div class="header-actions">
+      <a href="create-post.html" class="plus-icon" title="Создать новый пост">+</a>
+      <button class="profile-circle" onclick="logout()" title="Выйти из аккаунта" id="profileBtn"></button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="postsGrid" class="posts-grid"></div>
+  </main>
+
+  <script>
+    const API_URL = 'http://localhost:8000';
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    const uname = localStorage.getItem('username') || '';
+    document.getElementById('profileBtn').textContent = uname ? uname[0].toUpperCase() : '';
+
+    function logout() {
+      if (confirm('Выйти из аккаунта?')) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('username');
+        window.location.href = 'login.html';
+      }
+    }
+
+    const noCameraSvg = `
+      <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#2b2b2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="2" y1="2" x2="22" y2="22"></line>
+        <path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"></path>
+        <path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"></path>
+        <path d="M14.121 15.121A3 3 0 1 1 9.88 10.88"></path>
+      </svg>`;
+
+    async function loadPosts() {
+      const res = await fetch(`${API_URL}/api/posts`, {
+        headers: { 'X-Auth-Token': token }
+      });
+
+      if (res.status === 403) {
+        localStorage.removeItem('token');
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const posts = await res.json();
+      const grid = document.getElementById('postsGrid');
+
+      if (!posts.length) {
+        grid.innerHTML = '<p style="color:#7a5c68;">Постов пока нет. Нажмите <b>+</b> в правом верхнем углу.</p>';
+        return;
+      }
+
+      grid.innerHTML = posts.map(post => {
+        const media = post.mainImage && post.mainImage.cdnUrl
+          ? `<img src="${post.mainImage.cdnUrl}" alt="${post.title}">`
+          : noCameraSvg;
+
+        return `
+          <article class="post-card" onclick="window.location.href='post.html?id=${post.id}'">
+            <div class="post-img-box">${media}</div>
+            <div class="post-caption">${post.title}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    loadPosts();
+  </script>
+</body>
+</html>
+

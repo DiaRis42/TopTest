@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TopTest — Вход в аккаунт</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="split-screen">
+    <div class="pink-panel">
+      <h1>Вход в аккаунт</h1>
+      <form id="loginForm" novalidate>
+        <div style="display: flex; flex-direction: column; gap: 22px;">
+          <input type="text" id="username" class="pill-input" placeholder="Введите логин">
+          <input type="password" id="password" class="pill-input" placeholder="Введите пароль">
+        </div>
+        <div id="errorText" class="figma-error"></div>
+        <button type="submit" class="pill-btn">Login</button>
+      </form>
+      <a href="registration.html" class="panel-link">Регистрация</a>
+    </div>
+
+    <div class="brand-right">
+      <div class="brand-logo-big">Top<br>Test</div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8000';
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('errorText');
+      errEl.textContent = '';
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      if (!username || !password) {
+        errEl.textContent = 'Поле не может быть пустым';
+        return;
+      }
+      if (username.length < 3 || username.length > 20 || !/^[a-zA-Z0-9]+$/.test(username)) {
+        errEl.textContent = 'Логин от 3 до 20 символов (латиница и цифры)';
+        return;
+      }
+
+      const res = await fetch(`${API_URL}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        errEl.textContent = data.message || 'Проверьте логин и пароль';
+        return;
+      }
+
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('username', data.username);
+      window.location.href = 'blog.html';
+    });
+  </script>
+</body>
+</html>
