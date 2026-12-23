@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
-using TopTestApi.Models;
+using Npgsql;
 
 namespace TopTestApi.Controllers;
 
@@ -9,9 +11,14 @@ namespace TopTestApi.Controllers;
 [Produces("application/json")]
 public class AuthController : ControllerBase
 {
+    private readonly string _connString;
     private readonly IWebHostEnvironment _env;
 
-    public AuthController(IWebHostEnvironment env) => _env = env;
+    public AuthController(IConfiguration config, IWebHostEnvironment env)
+    {
+        _connString = config.GetConnectionString("DefaultConnection")!;
+        _env = env;
+    }
 
     public class LoginDto
     {
@@ -61,11 +68,21 @@ public class AuthController : ControllerBase
             !Regex.IsMatch(password, @"\d") || !Regex.IsMatch(password, @"[^a-zA-Z0-9]"))
             return BadRequest(new ErrorDto { Code = 3, Message = "Пароль от 8 до 12 символов, обязательно буква латиницы, цифра, спецсимвол, буквы в разном регистре" });
 
-        if (InMemoryStore.Users.Any(u => u.Username == username))
-            return BadRequest(new ErrorDto { Code = 1, Message = $"Предоставленное имя пользователя \"{username}\" не является уникальным" });
+        await using var conn = new NpgsqlConnection(_connString);
+        await conn.OpenAsync();
 
-        if (InMemoryStore.Users.Any(u => u.Phone == phone))
-            return BadRequest(new ErrorDto { Code = 2, Message = $"предоставленный телефон \"{phone}\" не является уникальным" });
+        await using (var checkCmd = new NpgsqlCommand("SELECT username, phone FROM users WHERE username = @u OR phone = @p", conn))
+        {
+            checkCmd.Parameters.AddWithValue("u", username);
+            checkCmd.Parameters.AddWithValue("p", phone);
+            await using var reader = await checkCmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                if (reader.GetString(0) == username)
+                    return BadRequest(new ErrorDto { Code = 1, Message = $"Предоставленное имя пользователя \"{username}\" не является уникальным" });
+                return BadRequest(new ErrorDto { Code = 2, Message = $"предоставленный телефон \"{phone}\" не является уникальным" });
+            }
+        }
 
         string? avatarUrl = null;
         if (avatar != null && avatar.Length > 0)
@@ -82,38 +99,85 @@ public class AuthController : ControllerBase
             avatarUrl = $"http://localhost:8000/uploads/{fileName}";
         }
 
-        var user = new UserEntity
-        {
-            Id = InMemoryStore.NextUserId++,
-            FirstName = firstName,
-            LastName = lastName,
-            Username = username,
-            Phone = phone,
-            BirthDay = dob,
-            Password = password,
-            AvatarUrl = avatarUrl
-        };
-        InMemoryStore.Users.Add(user);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
+        int userId;
+        string status;
 
-        return Ok(new { id = user.Id, username = user.Username, status = user.Status });
+        await using (var insertCmd = new NpgsqlCommand(
+            @"INSERT INTO users (first_name, last_name, username, phone, birth_day, password_hash, avatar_url)
+              VALUES (@fn, @ln, @u, @p, @bd, @ph, @av) RETURNING id, status", conn))
+        {
+            insertCmd.Parameters.AddWithValue("fn", firstName);
+            insertCmd.Parameters.AddWithValue("ln", lastName);
+            insertCmd.Parameters.AddWithValue("u", username);
+            insertCmd.Parameters.AddWithValue("p", phone);
+            insertCmd.Parameters.AddWithValue("bd", dob);
+            insertCmd.Parameters.AddWithValue("ph", hash);
+            insertCmd.Parameters.AddWithValue("av", (object?)avatarUrl ?? DBNull.Value);
+
+            await using var resReader = await insertCmd.ExecuteReaderAsync();
+            await resReader.ReadAsync();
+            userId = resReader.GetInt32(0);
+            status = resReader.GetString(1);
+        }
+
+        await using (var roleCmd = new NpgsqlCommand(
+            @"INSERT INTO user_roles (user_id, role_id)
+              SELECT @uid, id FROM roles WHERE name = 'R_USER'", conn))
+        {
+            roleCmd.Parameters.AddWithValue("uid", userId);
+            await roleCmd.ExecuteNonQueryAsync();
+        }
+
+        return Ok(new { id = userId, username, status });
     }
 
     [HttpPost("login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorDto), StatusCodes.Status401Unauthorized)]
-    public IActionResult Login([FromBody] LoginDto dto)
+    public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
             return BadRequest(new ErrorDto { Message = "Поле не может быть пустым" });
 
-        var user = InMemoryStore.Users.FirstOrDefault(u => u.Username == dto.Username && u.Password == dto.Password);
-        if (user == null)
-            return Unauthorized(new ErrorDto { Message = "Проверьте логин и пароль" });
+        await using var conn = new NpgsqlConnection(_connString);
+        await conn.OpenAsync();
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dto.Password)));
+        int userId;
+
+        await using (var cmd = new NpgsqlCommand("SELECT id FROM users WHERE username = @u AND password_hash = @ph", conn))
+        {
+            cmd.Parameters.AddWithValue("u", dto.Username);
+            cmd.Parameters.AddWithValue("ph", hash);
+            var result = await cmd.ExecuteScalarAsync();
+            if (result == null)
+                return Unauthorized(new ErrorDto { Message = "Проверьте логин и пароль" });
+
+            userId = (int)result;
+        }
+
+        var roles = new List<string>();
+        await using (var rolesCmd = new NpgsqlCommand(
+            @"SELECT r.name FROM roles r
+              JOIN user_roles ur ON ur.role_id = r.id
+              WHERE ur.user_id = @uid", conn))
+        {
+            rolesCmd.Parameters.AddWithValue("uid", userId);
+            await using var rReader = await rolesCmd.ExecuteReaderAsync();
+            while (await rReader.ReadAsync())
+                roles.Add(rReader.GetString(0));
+        }
 
         var token = Guid.NewGuid().ToString("N");
-        InMemoryStore.Tokens[token] = user.Id;
+        await using (var tokenCmd = new NpgsqlCommand("INSERT INTO user_tokens (user_id, token) VALUES (@uid, @t)", conn))
+        {
+            tokenCmd.Parameters.AddWithValue("uid", userId);
+            tokenCmd.Parameters.AddWithValue("t", token);
+            await tokenCmd.ExecuteNonQueryAsync();
+        }
 
-        return Ok(new { id = user.Id, username = user.Username, token, roles = new[] { "R_USER" } });
+        return Ok(new { id = userId, username = dto.Username, token, roles });
     }
 }
