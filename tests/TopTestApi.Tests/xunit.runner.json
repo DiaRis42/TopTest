@@ -1,0 +1,8 @@
+{
+  "appDomain": "denied",
+  "diagnosticMessages": true,
+  "shadowCopy": false,
+  "xunit": {
+    "reporter": "Allure.Xunit.AllureXunitReporter, Allure.Xunit"
+  }
+}

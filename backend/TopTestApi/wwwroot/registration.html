@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TopTest — Регистрация</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="split-screen">
+    <div class="pink-panel reg-panel">
+      <h1>Регистрация</h1>
+      <form id="regForm" novalidate>
+        <div class="reg-grid">
+          <!-- Левая колонка -->
+          <div class="reg-left-col">
+            <label class="avatar-upload" for="avatar">
+              <div class="avatar-circle" id="avatarPreview">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#8a7980" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                </svg>
+              </div>
+              <span class="avatar-label">Прикрепить фото</span>
+              <input type="file" id="avatar" accept=".jpg,.jpeg,.png" hidden>
+            </label>
+
+            <div class="field-box">
+              <input type="text" id="birthDay" class="pill-input" placeholder="Дата рождения" onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'">
+              <div class="under-error" id="err-birthDay"></div>
+            </div>
+
+            <div class="field-box">
+              <input type="text" id="username" class="pill-input" placeholder="Введите логин">
+              <div class="under-error" id="err-username"></div>
+            </div>
+          </div>
+
+          <!-- Правая колонка -->
+          <div class="reg-right-col">
+            <div class="field-box">
+              <input type="text" id="firstName" class="pill-input" placeholder="Введите имя">
+              <div class="under-error" id="err-firstName"></div>
+            </div>
+
+            <div class="field-box">
+              <input type="text" id="lastName" class="pill-input" placeholder="Введите фамилию">
+              <div class="under-error" id="err-lastName"></div>
+            </div>
+
+            <div class="field-box">
+              <input type="text" id="phone" class="pill-input" placeholder="Номер телефона">
+              <div class="under-error" id="err-phone"></div>
+            </div>
+
+            <div class="field-box">
+              <input type="password" id="password" class="pill-input" placeholder="Введите пароль">
+              <div class="under-error" id="err-password"></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="pill-btn">Регистрация</button>
+      </form>
+      <a href="login.html" class="panel-link">Войти</a>
+    </div>
+
+    <div class="brand-right">
+      <div class="brand-logo-big">Top<br>Test</div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8000';
+
+    document.getElementById('avatar').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('avatarPreview').innerHTML = `<img src="${ev.target.result}" alt="Аватар">`;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    document.getElementById('regForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.under-error').forEach(el => el.textContent = '');
+
+      const firstName = document.getElementById('firstName').value.trim();
+      const lastName = document.getElementById('lastName').value.trim();
+      const username = document.getElementById('username').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      const birthDay = document.getElementById('birthDay').value;
+      const password = document.getElementById('password').value;
+      const avatar = document.getElementById('avatar').files[0];
+
+      let hasError = false;
+
+      if (!firstName) { document.getElementById('err-firstName').textContent = 'Это значение не должно быть пустым'; hasError = true; }
+      else if (firstName.length < 3 || firstName.length > 20) { document.getElementById('err-firstName').textContent = 'От 3 до 20 символов'; hasError = true; }
+
+      if (!lastName) { document.getElementById('err-lastName').textContent = 'Это значение не должно быть пустым'; hasError = true; }
+      else if (lastName.length < 3 || lastName.length > 20) { document.getElementById('err-lastName').textContent = 'От 3 до 20 символов'; hasError = true; }
+
+      if (!username) { document.getElementById('err-username').textContent = 'Это значение не должно быть пустым'; hasError = true; }
+      else if (username.length < 3 || username.length > 20) { document.getElementById('err-username').textContent = 'От 3 до 20 символов'; hasError = true; }
+
+      const dob = new Date(birthDay);
+      const age = new Date().getFullYear() - dob.getFullYear();
+      if (!birthDay || isNaN(dob) || age < 18 || age > 100) {
+        document.getElementById('err-birthDay').textContent = 'Укажите верную дату рождения';
+        hasError = true;
+      }
+
+      if (!/^\+\d{11}$/.test(phone)) {
+        document.getElementById('err-phone').textContent = 'Укажите верный номер телефона';
+        hasError = true;
+      }
+
+      if (password.length < 8 || password.length > 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^a-zA-Z0-9]/.test(password)) {
+        document.getElementById('err-password').textContent = 'Пароль от 8 до 12 символов, обязательно буква латиницы, цифра, спецсимвол, буквы в разном регистре';
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      const formData = new FormData();
+      formData.append('firstName', firstName);
+      formData.append('lastName', lastName);
+      formData.append('username', username);
+      formData.append('phone', phone);
+      formData.append('birthDay', birthDay);
+      formData.append('password', password);
+      if (avatar) formData.append('avatar', avatar);
+
+      const res = await fetch(`${API_URL}/api/registration`, { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code === 1) document.getElementById('err-username').textContent = data.message;
+        else if (data.code === 2) document.getElementById('err-phone').textContent = data.message;
+        else document.getElementById('err-password').textContent = data.message;
+        return;
+      }
+
+      window.location.href = 'login.html';
+    });
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TopTest — Создание нового поста</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a href="blog.html" class="logo-two-line">Top<br>Test</a>
+    <div class="header-title">Создание нового поста</div>
+    <div class="header-actions">
+      <button class="profile-circle" onclick="window.location.href='blog.html'" title="В ленту" id="profileBtn"></button>
+    </div>
+  </header>
+
+  <div class="create-wrapper">
+    <form id="postForm" class="create-card" novalidate>
+      <!-- Левая колонка: пунктирный квадрат для фото -->
+      <div class="dropzone-col">
+        <label class="dropzone" id="dropzone" for="image">
+          <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2b2b2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+            <path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"></path>
+            <path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"></path>
+            <path d="M14.121 15.121A3 3 0 1 1 9.88 10.88"></path>
+          </svg>
+          <span class="dropzone-text">Перетащите фото сюда или нажмите для выбора</span>
+          <input type="file" id="image" accept=".jpg,.jpeg,.png" hidden>
+        </label>
+        <div class="under-error" id="err-image" style="margin-top: 8px;"></div>
+      </div>
+
+      <!-- Правая колонка: 3 поля со счетчиками + кнопка Save -->
+      <div class="create-fields-col">
+        <div class="counter-input-wrap">
+          <input type="text" id="title" class="pill-input" maxlength="40" placeholder="Заголовок">
+          <span class="char-counter" id="cnt-title">0/40</span>
+        </div>
+
+        <div class="counter-input-wrap">
+          <input type="text" id="description" class="pill-input" maxlength="100" placeholder="Краткое описание">
+          <span class="char-counter" id="cnt-description">0/100</span>
+        </div>
+
+        <div class="counter-input-wrap">
+          <input type="text" id="content" class="pill-input" maxlength="1000" placeholder="Основной текст поста">
+          <span class="char-counter" id="cnt-content">0/1000</span>
+        </div>
+
+        <button type="submit" class="pill-btn" style="width: 100%; max-width: none; margin-top: 6px;">Save</button>
+        <div class="figma-error" id="err-form" style="margin: 0;"></div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8000';
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    const uname = localStorage.getItem('username') || '';
+    document.getElementById('profileBtn').textContent = uname ? uname[0].toUpperCase() : '';
+
+    // Живые счетчики символов 0/40, 0/100, 0/1000
+    function bindCounter(inputId, counterId, max) {
+      const inp = document.getElementById(inputId);
+      const cnt = document.getElementById(counterId);
+      inp.addEventListener('input', () => {
+        cnt.textContent = `${inp.value.length}/${max}`;
+      });
+    }
+    bindCounter('title', 'cnt-title', 40);
+    bindCounter('description', 'cnt-description', 100);
+    bindCounter('content', 'cnt-content', 1000);
+
+    // Предпросмотр картинки и Drag-and-Drop
+    const imageInput = document.getElementById('image');
+    const dropzone = document.getElementById('dropzone');
+
+    function showPreview(file) {
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        document.getElementById('err-image').textContent = 'Размер файла не должен превышать 2 МБ';
+        return;
+      }
+      document.getElementById('err-image').textContent = '';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const oldImg = dropzone.querySelector('img.preview');
+        if (oldImg) oldImg.remove();
+        const img = document.createElement('img');
+        img.src = ev.target.result;
+        img.className = 'preview';
+        dropzone.appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    imageInput.addEventListener('change', (e) => showPreview(e.target.files[0]));
+    dropzone.addEventListener('dragover', (e) => e.preventDefault());
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files.length) {
+        imageInput.files = e.dataTransfer.files;
+        showPreview(e.dataTransfer.files[0]);
+      }
+    });
+
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errForm = document.getElementById('err-form');
+      const errImg = document.getElementById('err-image');
+      errForm.textContent = '';
+      errImg.textContent = '';
+
+      const title = document.getElementById('title').value.trim();
+      const description = document.getElementById('description').value.trim();
+      const content = document.getElementById('content').value.trim();
+      const image = imageInput.files[0];
+
+      if (!title || !description || !content) {
+        errForm.textContent = 'Заполните обязательные поля';
+        return;
+      }
+      if (image && image.size > 2 * 1024 * 1024) {
+        errImg.textContent = 'Размер файла не должен превышать 2 МБ';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('title', title);
+      formData.append('description', description);
+      formData.append('content', content);
+      if (image) formData.append('image', image);
+
+      const res = await fetch(`${API_URL}/api/createPost`, {
+        method: 'POST',
+        headers: { 'X-Auth-Token': token },
+        body: formData
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        errForm.textContent = data.message || 'Ошибка сохранения';
+        return;
+      }
+
+      window.location.href = `post.html?id=${data.item.id}`;
+    });
+  </script>
+</body>
+</html>
+

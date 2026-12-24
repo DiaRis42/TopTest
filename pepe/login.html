@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход для кошек — МЯУ-ID</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8f9fa;
+            color: #202122;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        .auth-card {
+            background: #ffffff;
+            border: 1px solid #a2a9b1;
+            border-radius: 4px;
+            width: 100%;
+            max-width: 420px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .auth-header {
+            background-color: #cedff2;
+            padding: 14px 20px;
+            font-family: Georgia, serif;
+            font-size: 20px;
+            border-bottom: 1px solid #a2a9b1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .auth-header span { font-size: 13px; font-family: sans-serif; font-weight: bold; }
+        .auth-body { padding: 20px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #a2a9b1;
+            border-radius: 3px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        .btn-submit {
+            width: 100%;
+            background-color: #3366cc;
+            color: white;
+            border: none;
+            padding: 11px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .btn-submit:hover { background-color: #2a4b8d; }
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 3px;
+            font-size: 14px;
+            display: none;
+        }
+        .error { background: #fee7e6; border: 1px solid #d33; color: #8b0000; }
+        .success { background: #d5fdf4; border: 1px solid #14866d; color: #0b4f40; }
+        .auth-footer {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid #eaecf0;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .auth-footer a { color: #3366cc; text-decoration: none; }
+        .auth-footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <div class="auth-card">
+        <div class="auth-header">
+            Вход в систему
+            <span>МЯУ-ID</span>
+        </div>
+        <div class="auth-body">
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginName">Ваша кличка:</label>
+                    <input type="text" id="loginName" placeholder="Введите кличку" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="loginPass">Пароль (ваш тыгыдык по клавиатуре):</label>
+                    <input type="password" id="loginPass" placeholder="Введите пароль" required>
+                </div>
+
+                <button type="submit" class="btn-submit">Войти лапкой 🐾</button>
+            </form>
+
+            <div id="msgBox" class="message"></div>
+
+            <div class="auth-footer">
+                <a href="index.html">← Назад к статье</a>
+                <a href="register.html">Нет аккаунта? Регистрация</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const msgBox = document.getElementById('msgBox');
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('loginName').value.trim();
+            const pass = document.getElementById('loginPass').value.trim();
+
+            const savedCat = JSON.parse(localStorage.getItem('registeredCat'));
+
+            msgBox.style.display = 'block';
+            msgBox.className = 'message';
+
+            if (!savedCat) {
+                msgBox.classList.add('error');
+                msgBox.innerHTML = '❌ Вы ещё не зарегистрированы! Сначала <a href="register.html">создайте кошачий аккаунт</a>.';
+                return;
+            }
+
+            if (savedCat.name.toLowerCase() === name.toLowerCase() && savedCat.pass === pass) {
+                localStorage.setItem('currentCat', JSON.stringify(savedCat));
+                msgBox.classList.add('success');
+                msgBox.textContent = `🐾 С возвращением, ${savedCat.name}! Переходим на главную...`;
+
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1200);
+            } else {
+                msgBox.classList.add('error');
+                msgBox.textContent = '❌ Неверная кличка или пароль! Возможно, вы нажали не на те клавиши.';
+            }
+        });
+    </script>
+</body>
+</html>
